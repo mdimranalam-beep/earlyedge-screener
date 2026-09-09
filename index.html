@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<link rel="manifest" href="manifest.json">
+<title>EarlyEdge Crypto Screener</title>
+<style>
+:root{--bg:#0b1020;--card:#121a2d;--line:#26334f;--text:#eef3ff;--muted:#8fa0bd;--green:#35d07f;--red:#ff5f6d;--yellow:#ffd166;--blue:#66a3ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:16px 14px 10px;position:sticky;top:0;background:rgba(11,16,32,.96);backdrop-filter:blur(8px);z-index:3}
+h1{font-size:20px;margin:0 0 4px}.sub{color:var(--muted);font-size:12px}
+.controls{display:flex;gap:7px;margin-top:12px;overflow:auto}.controls button{white-space:nowrap;background:var(--card);border:1px solid var(--line);color:var(--text);padding:9px 11px;border-radius:9px}
+.controls button.active{border-color:var(--blue);background:#172643}
+.wrap{padding:8px 10px 25px}.status{padding:8px 4px;color:var(--muted);font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:13px;margin:8px 0;padding:11px}
+.top{display:flex;justify-content:space-between;align-items:center}.coin{font-weight:750;font-size:16px}.rank{color:var(--muted);font-size:11px;margin-left:5px}
+.signal{font-weight:800;font-size:12px;padding:6px 8px;border-radius:8px}.buy{color:#07150d;background:var(--green)}.sell{color:#1a0609;background:var(--red)}.watch{color:#1b1605;background:var(--yellow)}.neutral{color:#d7e0f2;background:#34415b}
+.price{margin-top:6px;font-size:17px}.chg{font-size:12px;color:var(--muted);margin-left:7px}
+.tf{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:9px}.box{border:1px solid var(--line);border-radius:9px;padding:7px}.lbl{font-size:10px;color:var(--muted)}.val{font-weight:750;margin-top:2px}
+.bar{height:6px;background:#202b42;border-radius:8px;margin-top:7px;overflow:hidden}.fill{height:100%;background:var(--green)}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:7px}
+.note{margin:10px 4px;color:var(--muted);font-size:11px;line-height:1.45}
+</style>
+</head>
+<body>
+<header>
+<h1>⚡ EarlyEdge Crypto Screener</h1>
+<div class="sub">Top 20 Binance USDT perpetual futures • 5m / 15m / 1h • EARLY BUY + Overall Score ranked first</div>
+<div class="controls">
+<button id="refresh">↻ Refresh</button><button class="tfbtn active" data-tf="5m">5m</button><button class="tfbtn" data-tf="15m">15m</button><button class="tfbtn" data-tf="1h">1h</button><button id="sort">⇅ Signal</button>
+</div>
+</header>
+<div class="wrap"><div id="status" class="status">Loading live data…</div><div id="list"></div>
+<div class="note">Signal is a technical ranking, not a guarantee. “EARLY BUY” means bullish momentum is developing before full multi-timeframe confirmation; avoid treating it as a prediction.</div>
+</div>
+<script>
+const COINS=[
+["BTCUSDT","Bitcoin"],["ETHUSDT","Ethereum"],["BNBUSDT","BNB"],["XRPUSDT","XRP"],["SOLUSDT","Solana"],
+["USDCUSDT","USDC"],["TRXUSDT","TRON"],["DOGEUSDT","Dogecoin"],["ADAUSDT","Cardano"],["BCHUSDT","Bitcoin Cash"],
+["LINKUSDT","Chainlink"],["LEO","LEO"],["XMRUSDT","Monero"],["LTCUSDT","Litecoin"],["HBARUSDT","Hedera"],
+["AVAXUSDT","Avalanche"],["SUIUSDT","Sui"],["SHIBUSDT","Shiba Inu"],["TONUSDT","Toncoin"],["DOTUSDT","Polkadot"]
+].filter(x=>x[0]!=="USDCUSDT" && x[0]!=="LEO");
+
+let mode="5m", rows=[], ascending=false;
+
+function ema(a,n){let k=2/(n+1),e=a[0];for(let i=1;i<a.length;i++)e=a[i]*k+e*(1-k);return e}
+function rsi(a,n=14){let g=0,l=0;for(let i=Math.max(1,a.length-n);i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}let rs=l?g/l:99;return 100-100/(1+rs)}
+function atr(d,n=14){let tr=[];for(let i=1;i<d.length;i++)tr.push(Math.max(d[i].h-d[i].l,Math.abs(d[i].h-d[i-1].c),Math.abs(d[i].l-d[i-1].c)));return tr.slice(-n).reduce((a,b)=>a+b,0)/Math.max(1,Math.min(n,tr.length))}
+function calc(d){
+ const c=d.map(x=>x.c), v=d.map(x=>x.v), last=c.at(-1), e9=ema(c,9),e21=ema(c,21), e50=ema(c,50), rr=rsi(c), av=v.slice(-20).reduce((a,b)=>a+b,0)/Math.min(20,v.length), vr=v.at(-1)/av;
+ const mom=(last/c[Math.max(0,c.length-4)]-1)*100, near=(last/e21-1)*100;
+ let score=50;
+ if(e9>e21)score+=14;else score-=12;if(e21>e50)score+=10;else score-=8;
+ if(rr>52&&rr<70)score+=10; if(rr>75)score-=10; if(rr<35)score-=7;
+ if(vr>1.15)score+=8;if(mom>0)score+=7;else score-=6;
+ score=Math.max(0,Math.min(100,Math.round(score)));
+ let sig=score>=78&&e9>e21&&rr<72?"BUY":score>=66&&e9>e21&&mom>0?"EARLY BUY":score<=27?"SELL":score<=38?"EARLY SELL":"NEUTRAL";
+ if(sig==="BUY" && near>2.5) sig="WATCH";
+ return {score,sig,rsi:rr,vr,mom,near};
+}
+async function getK(symbol,interval){
+ const u=`https://fapi.binance.com/fapi/v1/continuousKlines?pair=${symbol.replace("USDT","USDT")}&contractType=PERPETUAL&interval=${interval}&limit=120`;
+ const r=await fetch(u); if(!r.ok) throw Error(symbol); const a=await r.json();
+ return a.map(x=>({o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));
+}
+async function load(){
+ document.getElementById("status").textContent="Fetching Binance USDT perpetual futures…";
+ rows=[];
+ const tfMap={m5:"5m",m15:"15m",h1:"1h"};
+ for(let i=0;i<COINS.length;i++){
+   const [s,n]=COINS[i];
+   try{
+     const [a,b,c]=await Promise.all([getK(s,"5m"),getK(s,"15m"),getK(s,"1h")]);
+     const q5=calc(a),q15=calc(b),q1=calc(c);
+     const best=[q5,q15,q1].sort((x,y)=>y.score-x.score)[0];
+     const overall=Math.round(q5.score*0.50+q15.score*0.30+q1.score*0.20);
+rows.push({s,n,price:a.at(-1).c,chg:(a.at(-1).c/a.at(-2).c-1)*100,q5,q15,q1,best,overall});
+   }catch(e){}
+   document.getElementById("status").textContent=`Scanning ${i+1}/${COINS.length} perpetual futures…`;
+ }
+ render();
+ document.getElementById("status").textContent=`Updated ${new Date().toLocaleTimeString()} • ${rows.length} coins`;
+}
+function render(){
+ const order={ "EARLY BUY":0,"BUY":1,"EARLY SELL":2,"SELL":3,"WATCH":4,"NEUTRAL":5};
+ rows.sort((a,b)=>{
+  const ea=a.best.sig==="EARLY BUY"||a.best.sig==="BUY", eb=b.best.sig==="EARLY BUY"||b.best.sig==="BUY";
+  if(ea!==eb) return eb-ea;
+  if(b.overall!==a.overall) return b.overall-a.overall;
+  return b.best.score-a.best.score;
+});
+ if(ascending)rows.reverse();
+ document.getElementById("list").innerHTML=rows.map((x,i)=>{
+  let q=mode==="5m"?x.q5:mode==="15m"?x.q15:x.q1;
+  let cls=q.sig.includes("BUY")?"buy":q.sig.includes("SELL")?"sell":q.sig==="WATCH"?"watch":"neutral";
+  return `<div class="card"><div class="top"><div><span class="coin">${i+1}. ${x.n}</span><span class="rank">${x.s.replace("USDT","")}</span></div><span class="signal ${cls}">${q.sig}</span></div>
+  <div class="price">${fmt(x.price)} <span class="chg">${x.chg>=0?"+":""}${x.chg.toFixed(2)}% 5m</span>
+  <span style="float:right;font-weight:850;font-size:13px">Overall <b>${x.overall}/100</b></span>
+  <a href="https://www.tradingview.com/chart/?symbol=BINANCE%3A${x.s}.P" target="_blank" rel="noopener" style="float:right;color:#66a3ff;text-decoration:none;font-size:12px;font-weight:700">📈 Chart ↗</a>
+  </div>
+  <div class="tf">${["5m","15m","1h"].map(t=>{let z=t==="5m"?x.q5:t==="15m"?x.q15:x.q1;return `<div class="box"><div class="lbl">${t}</div><div class="val">${z.sig} · ${z.score}</div><div class="bar"><div class="fill" style="width:${z.score}%"></div></div></div>`}).join("")}</div>
+  <div class="meta"><span>RSI ${q.rsi.toFixed(0)} • Vol ${q.vr.toFixed(1)}×</span><span>Momentum ${q.mom>=0?"+":""}${q.mom.toFixed(2)}%</span></div></div>`
+ }).join("");
+}
+function fmt(x){return x>=1000?x.toLocaleString(undefined,{maximumFractionDigits:2}):x>=1?x.toFixed(3):x.toPrecision(5)}
+document.querySelectorAll(".tfbtn").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tfbtn").forEach(x=>x.classList.remove("active"));b.classList.add("active");mode=b.dataset.tf;render()});
+document.getElementById("refresh").onclick=load;document.getElementById("sort").onclick=()=>{ascending=!ascending;render()};load();
+setInterval(load,60000);
+</script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
+</body></html>
