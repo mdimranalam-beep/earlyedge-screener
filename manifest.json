@@ -1,10 +1,10 @@
 {
-  "name":"EarlyEdge Crypto Screener",
-  "short_name":"EarlyEdge",
-  "start_url":"./",
-  "display":"standalone",
-  "background_color":"#0b1020",
-  "theme_color":"#0b1020",
-  "description":"Binance USDT perpetual futures screener with early buy and sell signals.",
-  "icons":[]
+  "name": "EarlyEdge Delta India Screener",
+  "short_name": "EarlyEdge",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#080d18",
+  "theme_color": "#080d18",
+  "description": "Delta Exchange India perpetual futures early-entry screener.",
+  "icons": []
 }
